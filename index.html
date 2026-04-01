@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BallisticID — Forensic Cartridge & Bullet Identifier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0a0b0d;
+  --bg2:#111318;
+  --bg3:#181c23;
+  --border:#ffffff0f;
+  --border2:#ffffff1a;
+  --accent:#c8ff00;
+  --accent2:#00e5ff;
+  --red:#ff3b3b;
+  --amber:#ffb800;
+  --green:#00e676;
+  --text:#e8eaf0;
+  --muted:#6b7280;
+  --mono:'Share Tech Mono',monospace;
+  --display:'Bebas Neue',sans-serif;
+  --body:'DM Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--body);min-height:100vh;overflow-x:hidden}
+
+/* GRID TEXTURE */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:48px 48px;
+  pointer-events:none;z-index:0;
+}
+
+/* NOISE OVERLAY */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:0;opacity:.4;
+}
+
+.container{max-width:1200px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+
+/* ───── HEADER ───── */
+header{padding:32px 0 0;border-bottom:1px solid var(--border2)}
+.header-inner{display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:24px;flex-wrap:wrap;gap:16px}
+.logo-block{}
+.logo-eyebrow{font-family:var(--mono);font-size:10px;color:var(--accent);letter-spacing:.2em;text-transform:uppercase;margin-bottom:6px}
+.logo-title{font-family:var(--display);font-size:clamp(48px,8vw,88px);line-height:.9;color:var(--text);letter-spacing:.02em}
+.logo-title span{color:var(--accent)}
+.logo-sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px;letter-spacing:.08em}
+.header-meta{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.meta-tag{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.1em;border:1px solid var(--border2);padding:4px 10px;border-radius:2px}
+.meta-tag.live{border-color:var(--accent);color:var(--accent);display:flex;align-items:center;gap:6px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+
+/* ───── NAV TABS ───── */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border2);margin-top:32px}
+.tab{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:14px 24px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;position:relative;top:1px;background:none;border-left:none;border-right:none;border-top:none}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* ───── SECTIONS ───── */
+.section{display:none;padding:40px 0 60px;animation:fadeIn .3s ease}
+.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ───── IDENTIFIER LAYOUT ───── */
+.id-layout{display:grid;grid-template-columns:1fr 380px;gap:24px;align-items:start}
+@media(max-width:900px){.id-layout{grid-template-columns:1fr}}
+
+/* ───── FORM PANEL ───── */
+.form-panel{background:var(--bg2);border:1px solid var(--border2);border-radius:4px;overflow:hidden}
+.form-panel-header{padding:16px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.form-panel-title{font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent)}
+.field-count{font-family:var(--mono);font-size:10px;color:var(--muted)}
+
+.form-section{padding:20px 24px;border-bottom:1px solid var(--border)}
+.form-section:last-child{border-bottom:none}
+.form-section-label{font-family:var(--mono);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.form-section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-grid.three{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:600px){.field-grid,.field-grid.three{grid-template-columns:1fr 1fr}}
+
+.field{}
+.field label{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.field select{
+  width:100%;background:var(--bg3);border:1px solid var(--border2);
+  color:var(--text);font-family:var(--mono);font-size:11px;
+  padding:9px 10px;border-radius:2px;cursor:pointer;
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b7280'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;
+  transition:border-color .15s;
+}
+.field select:focus{outline:none;border-color:var(--accent2)}
+.field select:hover{border-color:var(--border2)}
+.field select.filled{border-color:var(--accent2);color:var(--accent2)}
+
+.action-row{padding:20px 24px;display:flex;gap:10px}
+.btn-identify{
+  flex:1;background:var(--accent);color:#000;
+  font-family:var(--display);font-size:22px;letter-spacing:.05em;
+  padding:12px 24px;border:none;border-radius:2px;cursor:pointer;
+  transition:all .15s;
+}
+.btn-identify:hover{background:#d4ff1a;transform:translateY(-1px)}
+.btn-identify:active{transform:translateY(0)}
+.btn-reset{
+  background:none;border:1px solid var(--border2);color:var(--muted);
+  font-family:var(--mono);font-size:10px;letter-spacing:.1em;
+  padding:12px 16px;border-radius:2px;cursor:pointer;
+  transition:all .15s;text-transform:uppercase;
+}
+.btn-reset:hover{border-color:var(--muted);color:var(--text)}
+
+/* ───── RESULTS PANEL ───── */
+.results-panel{position:sticky;top:24px}
+.results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.results-title{font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+.results-count{font-family:var(--mono);font-size:10px;color:var(--accent)}
+
+.empty-state{
+  background:var(--bg2);border:1px dashed var(--border2);border-radius:4px;
+  padding:48px 24px;text-align:center;
+}
+.empty-icon{font-family:var(--display);font-size:48px;color:var(--border2);margin-bottom:12px}
+.empty-text{font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.8}
+
+/* MATCH CARD */
+.match-card{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:4px;
+  margin-bottom:10px;overflow:hidden;
+  transition:border-color .2s;animation:slideIn .3s ease both;
+}
+.match-card:hover{border-color:var(--border2)}
+.match-card.rank-1{border-color:var(--accent)!important}
+@keyframes slideIn{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
+
+.match-top{padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.match-rank{font-family:var(--display);font-size:32px;color:var(--border2);line-height:1;margin-right:8px;flex-shrink:0}
+.rank-1 .match-rank{color:var(--accent)}
+.match-info{flex:1}
+.match-name{font-size:14px;font-weight:500;color:var(--text);line-height:1.2;margin-bottom:3px}
+.match-maker{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.match-score-block{text-align:right;flex-shrink:0}
+.match-pct{font-family:var(--display);font-size:36px;line-height:1}
+.rank-1 .match-pct{color:var(--accent)}
+.match-conf{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase}
+.conf-high{color:var(--green)}
+.conf-med{color:var(--amber)}
+.conf-low{color:var(--red)}
+
+.match-bars{padding:0 16px 10px}
+.bar-item{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.bar-field{font-family:var(--mono);font-size:9px;color:var(--muted);width:96px;flex-shrink:0;letter-spacing:.04em}
+.bar-track{flex:1;height:3px;background:var(--bg3);border-radius:1px;overflow:hidden}
+.bar-fill{height:100%;border-radius:1px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.bar-pts{font-family:var(--mono);font-size:9px;color:var(--muted);width:28px;text-align:right;flex-shrink:0}
+
+.match-tags{padding:0 16px 12px;display:flex;flex-wrap:wrap;gap:5px}
+.hit-tag{font-family:var(--mono);font-size:9px;letter-spacing:.06em;padding:2px 7px;border-radius:2px;background:#00e67618;color:var(--green);border:1px solid #00e67630}
+.miss-tag{font-family:var(--mono);font-size:9px;letter-spacing:.06em;padding:2px 7px;border-radius:2px;background:#ff3b3b10;color:var(--red);border:1px solid #ff3b3b25}
+
+.match-note{padding:10px 16px 14px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);line-height:1.7;font-family:var(--body)}
+
+/* ───── DATABASE TAB ───── */
+.db-controls{display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap;align-items:center}
+.db-controls select{background:var(--bg2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:11px;padding:9px 14px;border-radius:2px;cursor:pointer;appearance:none;padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b7280'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.db-controls select:focus{outline:none}
+.db-count{font-family:var(--mono);font-size:10px;color:var(--muted);margin-left:auto}
+
+.db-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.db-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:4px;
+  padding:20px;cursor:pointer;transition:all .2s;
+  animation:fadeIn .3s ease both;
+}
+.db-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.db-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.db-card-name{font-size:14px;font-weight:500;color:var(--text);line-height:1.2}
+.type-badge{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:2px}
+.badge-pistol{background:#00e5ff18;color:var(--accent2);border:1px solid #00e5ff30}
+.badge-rifle{background:#c8ff0018;color:var(--accent);border:1px solid #c8ff0030}
+.badge-revolver{background:#ffb80018;color:var(--amber);border:1px solid #ffb80030}
+.badge-shotgun{background:#ff3b3b18;color:var(--red);border:1px solid #ff3b3b30}
+.badge-smg{background:#b794f418;color:#b794f4;border:1px solid #b794f430}
+
+.db-card-maker{font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:14px}
+.db-specs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.spec-item{display:flex;flex-direction:column;gap:2px}
+.spec-key{font-family:var(--mono);font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.spec-val{font-family:var(--mono);font-size:11px;color:var(--text)}
+
+/* DETAIL VIEW */
+.detail-back{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--muted);cursor:pointer;margin-bottom:24px;display:inline-flex;align-items:center;gap:6px;text-transform:uppercase;transition:color .15s}
+.detail-back:hover{color:var(--text)}
+.detail-hero{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:32px;flex-wrap:wrap;gap:16px}
+.detail-name{font-family:var(--display);font-size:clamp(36px,6vw,64px);line-height:.95;color:var(--text)}
+.detail-maker{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:8px}
+.detail-type-badge{font-family:var(--mono);font-size:11px;padding:6px 14px;border-radius:2px}
+.detail-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+@media(max-width:700px){.detail-grid{grid-template-columns:repeat(2,1fr)}}
+.metric-card{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:16px}
+.metric-key{font-family:var(--mono);font-size:8px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.metric-val{font-family:var(--display);font-size:28px;color:var(--text);line-height:1}
+.metric-unit{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.detail-notes{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:20px;font-size:13px;line-height:1.8;color:var(--muted)}
+.detail-notes span{color:var(--text)}
+
+/* ───── DIAGRAMS TAB ───── */
+.diag-controls{display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap}
+.diag-btn{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:9px 18px;border-radius:2px;border:1px solid var(--border2);color:var(--muted);cursor:pointer;background:none;transition:all .15s}
+.diag-btn:hover{color:var(--text);border-color:var(--muted)}
+.diag-btn.active{background:var(--accent);color:#000;border-color:var(--accent)}
+.diag-canvas{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:32px;overflow-x:auto}
+.diag-canvas svg{display:block;margin:0 auto}
+
+/* ───── SCROLL BAR ───── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ───── FOOTER ───── */
+footer{border-top:1px solid var(--border);padding:24px 0;margin-top:40px}
+.footer-inner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.footer-text{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.footer-accent{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="header-inner">
+      <div class="logo-block">
+        <div class="logo-eyebrow">Forensic Science · MSc Tool</div>
+        <div class="logo-title">Ballistic<span>ID</span></div>
+        <div class="logo-sub">// Bullet & Cartridge Identification System v2.0</div>
+      </div>
+      <div class="header-meta">
+        <div class="meta-tag live"><span class="live-dot"></span>System Active</div>
+        <div class="meta-tag">DB: 18 Firearms</div>
+        <div class="meta-tag">12 Characteristics</div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('identify')">Identifier</button>
+      <button class="tab" onclick="switchTab('database')">Reference DB</button>
+      <button class="tab" onclick="switchTab('diagrams')">Anatomy Diagrams</button>
+    </div>
+  </header>
+
+  <!-- ─── IDENTIFIER ─── -->
+  <div class="section active" id="sec-identify">
+    <div class="id-layout">
+      <div class="form-panel">
+        <div class="form-panel-header">
+          <span class="form-panel-title">// Enter observed characteristics</span>
+          <span class="field-count" id="field-count">0 / 12 filled</span>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-label">Projectile (bullet)</div>
+          <div class="field-grid three">
+            <div class="field"><label>Calibre</label>
+              <select id="cal" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="9mm">9 mm Parabellum</option>
+                <option value=".380">.380 ACP</option>
+                <option value=".45">.45 ACP</option>
+                <option value=".38">.38 Special</option>
+                <option value=".357">.357 Magnum</option>
+                <option value=".44">.44 Magnum</option>
+                <option value="5.56">5.56×45 mm NATO</option>
+                <option value="7.62x39">7.62×39 mm</option>
+                <option value="7.62x51">7.62×51 mm NATO</option>
+                <option value="5.45">5.45×39 mm</option>
+                <option value="12ga">12 gauge</option>
+                <option value=".22">.22 LR</option>
+              </select></div>
+            <div class="field"><label>Nose type</label>
+              <select id="nose" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="fmj">Full metal jacket</option>
+                <option value="hp">Hollow point</option>
+                <option value="sp">Soft point</option>
+                <option value="wc">Wadcutter</option>
+                <option value="ap">Armour piercing</option>
+                <option value="tracer">Tracer</option>
+                <option value="slug">Shotgun slug</option>
+                <option value="buckshot">Buckshot</option>
+              </select></div>
+            <div class="field"><label>Weight (grains)</label>
+              <select id="weight" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="36-40">36–40 gr (.22 LR)</option>
+                <option value="55-62">55–62 gr (5.56 mm)</option>
+                <option value="69-77">69–77 gr (heavy rifle)</option>
+                <option value="90-95">90–95 gr (.380 ACP)</option>
+                <option value="115-124">115–124 gr (9 mm std)</option>
+                <option value="147">147 gr (9 mm subsonic)</option>
+                <option value="125-158">125–158 gr (.357/.38)</option>
+                <option value="180-200">180–200 gr (.40/.44)</option>
+                <option value="230">230 gr (.45 ACP)</option>
+                <option value="123-125">123–125 gr (7.62×39)</option>
+              </select></div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-label">Rifling marks on bullet</div>
+          <div class="field-grid three">
+            <div class="field"><label>Lands &amp; grooves</label>
+              <select id="lg" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="2">2 (polygonal)</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7 (H&K polygonal)</option>
+                <option value="8">8</option>
+                <option value="none">None (shotgun)</option>
+              </select></div>
+            <div class="field"><label>Twist direction</label>
+              <select id="twist" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="right">Right (clockwise)</option>
+                <option value="left">Left (counter-CW)</option>
+              </select></div>
+            <div class="field"><label>Groove width</label>
+              <select id="gwidth" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="narrow">Narrow (&lt;2 mm)</option>
+                <option value="medium">Medium (2–3 mm)</option>
+                <option value="wide">Wide (&gt;3 mm)</option>
+              </select></div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-label">Cartridge case</div>
+          <div class="field-grid three">
+            <div class="field"><label>Rim type</label>
+              <select id="case" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="rimless">Rimless</option>
+                <option value="rimmed">Rimmed</option>
+                <option value="semi-rimmed">Semi-rimmed</option>
+                <option value="belted">Belted</option>
+                <option value="rebated">Rebated rim</option>
+              </select></div>
+            <div class="field"><label>Case material</label>
+              <select id="casemat" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="brass">Brass</option>
+                <option value="steel">Steel (lacquered)</option>
+                <option value="aluminum">Aluminium</option>
+                <option value="nickel">Nickel-plated brass</option>
+              </select></div>
+            <div class="field"><label>Primer type</label>
+              <select id="primer" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="boxer">Boxer (single hole)</option>
+                <option value="berdan">Berdan (two holes)</option>
+              </select></div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-label">Firing marks on case</div>
+          <div class="field-grid three">
+            <div class="field"><label>Firing pin shape</label>
+              <select id="fp" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="round">Round / circular</option>
+                <option value="rectangular">Rectangular</option>
+                <option value="oval">Oval</option>
+                <option value="striker">Striker (elongated)</option>
+              </select></div>
+            <div class="field"><label>Ejector mark</label>
+              <select id="ejector" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="rim">On rim (revolver)</option>
+                <option value="extractor">Extractor groove</option>
+                <option value="none">None visible</option>
+              </select></div>
+            <div class="field"><label>Breech face</label>
+              <select id="breech" onchange="onField()">
+                <option value="">— unknown —</option>
+                <option value="smooth">Smooth</option>
+                <option value="concentric">Concentric rings</option>
+                <option value="radial">Radial lines</option>
+                <option value="rough">Rough / irregular</option>
+              </select></div>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="btn-identify" onclick="identify()">Identify Firearm</button>
+          <button class="btn-reset" onclick="resetAll()">Reset</button>
+        </div>
+      </div>
+
+      <!-- RESULTS -->
+      <div class="results-panel">
+        <div class="results-header">
+          <span class="results-title">// Match results</span>
+          <span class="results-count" id="res-count"></span>
+        </div>
+        <div id="results">
+          <div class="empty-state">
+            <div class="empty-icon">[ ? ]</div>
+            <div class="empty-text">Enter observed characteristics<br>and press Identify Firearm<br>to generate matches.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── DATABASE ─── -->
+  <div class="section" id="sec-database">
+    <div class="db-controls">
+      <select id="db-type" onchange="renderDB()">
+        <option value="">All types</option>
+        <option value="pistol">Pistol</option>
+        <option value="rifle">Rifle</option>
+        <option value="revolver">Revolver</option>
+        <option value="shotgun">Shotgun</option>
+        <option value="smg">SMG</option>
+      </select>
+      <select id="db-cal" onchange="renderDB()">
+        <option value="">All calibres</option>
+        <option value="9mm">9 mm</option>
+        <option value=".45">.45 ACP</option>
+        <option value=".38">.38 / .357</option>
+        <option value="5.56">5.56 mm</option>
+        <option value="7.62x39">7.62×39</option>
+        <option value="7.62x51">7.62×51</option>
+        <option value="12ga">12 gauge</option>
+      </select>
+      <span class="db-count" id="db-count"></span>
+    </div>
+    <div id="db-list-view">
+      <div class="db-grid" id="db-grid"></div>
+    </div>
+    <div id="db-detail-view" style="display:none"></div>
+  </div>
+
+  <!-- ─── DIAGRAMS ─── -->
+  <div class="section" id="sec-diagrams">
+    <div class="diag-controls">
+      <button class="diag-btn active" onclick="showDiag('bullet',this)">Bullet anatomy</button>
+      <button class="diag-btn" onclick="showDiag('cartridge',this)">Cartridge anatomy</button>
+      <button class="diag-btn" onclick="showDiag('rifling',this)">Rifling &amp; class chars</button>
+      <button class="diag-btn" onclick="showDiag('headstamp',this)">Headstamp</button>
+    </div>
+    <div class="diag-canvas" id="diag-canvas"></div>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <span class="footer-text">BallisticID &copy; 2025 &mdash; <span class="footer-accent">Forensic Science MSc Tool</span></span>
+      <span class="footer-text">For academic &amp; educational use only</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+const DB=[
+  {id:1,name:"Glock 17 / 19",maker:"Glock GmbH · Austria · 1982",type:"pistol",cal:"9mm",nose:["fmj","hp"],weight:"115-124",lg:"4",twist:"right",gwidth:"medium",case:"rimless",casemat:"brass",primer:"boxer",fp:"striker",ejector:"extractor",breech:"smooth",vel:"370 m/s",energy:"550 J",notes:"Striker-fired polymer-frame pistol. Polygonal-style rifling produces 4 wide grooves — a key forensic marker. Most widely issued police/military 9mm pistol globally. Striker firing pin leaves elongated impression."},
+  {id:2,name:"Colt M1911 / M1911A1",maker:"Colt Manufacturing · USA · 1911",type:"pistol",cal:".45",nose:["fmj","hp","sp"],weight:"230",lg:"6",twist:"left",gwidth:"medium",case:"rimless",casemat:"brass",primer:"boxer",fp:"round",ejector:"extractor",breech:"smooth",vel:"253 m/s",energy:"500 J",notes:"Left-hand twist is the definitive forensic identifier — nearly all other .45 pistols use right-hand twist. Single-action hammer. 6 L&G at .45 calibre is a highly specific combination."},
+  {id:3,name:"Beretta 92FS / M9",maker:"Beretta · Italy · 1972",type:"pistol",cal:"9mm",nose:["fmj","hp"],weight:"115-124",lg:"6",twist:"right",gwidth:"medium",case:"rimless",casemat:"brass",primer:"boxer",fp:"round",ejector:"extractor",breech:"smooth",vel:"381 m/s",energy:"570 J",notes:"DA/SA hammer-fired open-slide design. Standard NATO sidearm for decades. Round firing pin impression distinguishes from Glock (striker). 6 right-hand L&G is common but combined with .round pin = strong Beretta indicator."},
+  {id:4,name:"S&W Model 10 / 64",maker:"Smith & Wesson · USA · 1899",type:"revolver",cal:".38",nose:["fmj","hp","wc"],weight:"125-158",lg:"5",twist:"right",gwidth:"medium",case:"rimmed",casemat:"brass",primer:"boxer",fp:"round",ejector:"rim",breech:"smooth",vel:"290 m/s",energy:"300 J",notes:"5 lands & grooves is the signature S&W characteristic distinguishing them from Colt revolvers (6 L&G). Ejector rod mark on rim is revolver-specific. Rimmed case mandatory for cylinder retention."},
+  {id:5,name:"Colt Python / King Cobra",maker:"Colt Manufacturing · USA · 1955",type:"revolver",cal:".357",nose:["fmj","hp","sp","wc"],weight:"125-158",lg:"6",twist:"right",gwidth:"medium",case:"rimmed",casemat:"brass",primer:"boxer",fp:"round",ejector:"rim",breech:"smooth",vel:"440 m/s",energy:"700 J",notes:"6 L&G distinguishes Colt revolvers from S&W (5 L&G). .357 Magnum case is longer than .38 Special but same diameter — can chamber both. Premium double-action mechanism."},
+  {id:6,name:"S&W Model 29 / 629",maker:"Smith & Wesson · USA · 1955",type:"revolver",cal:".44",nose:["fmj","hp","sp"],weight:"180-200",lg:"5",twist:"right",gwidth:"wide",case:"rimmed",casemat:"brass",primer:"boxer",fp:"round",ejector:"rim",breech:"smooth",vel:"440 m/s",energy:"1570 J",notes:"Large-frame .44 Magnum. Wide grooves combined with heavy bullet weight are the key markers. The 'Dirty Harry' revolver. Massive energy compared to pistol calibres."},
+  {id:7,name:"M16 / M4 / AR-15",maker:"Colt / Various · USA · 1963",type:"rifle",cal:"5.56",nose:["fmj","hp","ap","tracer"],weight:"55-62",lg:"6",twist:"right",gwidth:"narrow",case:"rimless",casemat:"brass",primer:"boxer",fp:"striker",ejector:"extractor",breech:"smooth",vel:"940 m/s",energy:"1800 J",notes:"NATO 5.56×45 mm. High-velocity, small-calibre intermediate cartridge. Twist rate varies 1:7 to 1:12 inch between variants. Brass rimless case with Boxer primer is definitive Western military indicator."},
+  {id:8,name:"AK-47 / AKM",maker:"Izhmash · Russia · 1947",type:"rifle",cal:"7.62x39",nose:["fmj","ap","tracer"],weight:"123-125",lg:"4",twist:"right",gwidth:"wide",case:"rimmed",casemat:"steel",primer:"berdan",fp:"round",ejector:"extractor",breech:"rough",vel:"715 m/s",energy:"2100 J",notes:"Steel lacquered case + Berdan primer is a near-definitive Eastern-bloc origin indicator. 4 wide grooves. Rough breech face marks from machining. Rimmed 7.62×39 case is visually distinct."},
+  {id:9,name:"SVD Dragunov",maker:"Izhmash · Russia · 1963",type:"rifle",cal:"7.62x51",nose:["fmj","ap"],weight:"69-77",lg:"4",twist:"right",gwidth:"wide",case:"rimmed",casemat:"steel",primer:"berdan",fp:"round",ejector:"extractor",breech:"rough",vel:"830 m/s",energy:"4070 J",notes:"Fires 7.62×54R — note the rimmed case, unusual for a semi-automatic. Steel case + Berdan primer confirms Russian manufacture. Designated marksman rifle with high muzzle energy."},
+  {id:10,name:"H&K MP5",maker:"Heckler & Koch · Germany · 1966",type:"smg",cal:"9mm",nose:["fmj","hp"],weight:"115-124",lg:"7",twist:"right",gwidth:"medium",case:"rimless",casemat:"brass",primer:"boxer",fp:"striker",ejector:"extractor",breech:"smooth",vel:"370 m/s",energy:"550 J",notes:"Polygonal rifling with 7 grooves is highly distinctive — shared across H&K weapon systems. Roller-delayed blowback. Used by special forces worldwide. Striker impression is elongated."},
+  {id:11,name:"H&K USP / VP9",maker:"Heckler & Koch · Germany · 1993",type:"pistol",cal:"9mm",nose:["fmj","hp"],weight:"115-124",lg:"7",twist:"right",gwidth:"medium",case:"rimless",casemat:"brass",primer:"boxer",fp:"striker",ejector:"extractor",breech:"smooth",vel:"370 m/s",energy:"550 J",notes:"Same polygonal 7-groove rifling signature as the MP5. VP9 is striker-fired; USP is DA/SA. The 7 L&G count is a near-unique H&K identifier when combined with 9mm calibre."},
+  {id:12,name:"Desert Eagle Mk XIX",maker:"IMI / Magnum Research · Israel · 1982",type:"pistol",cal:".44",nose:["fmj","hp","sp"],weight:"180-200",lg:"8",twist:"right",gwidth:"narrow",case:"rimless",casemat:"brass",primer:"boxer",fp:"round",ejector:"extractor",breech:"smooth",vel:"470 m/s",energy:"1800 J",notes:"8 lands & grooves is rare and highly distinctive — almost no other pistol uses 8 L&G. Gas-operated mechanism is unique for a pistol. The .44 Magnum rimless case is an identifier on its own."},
+  {id:13,name:"Walther PPK / PP",maker:"Walther · Germany · 1931",type:"pistol",cal:".380",nose:["fmj","hp"],weight:"90-95",lg:"6",twist:"right",gwidth:"medium",case:"rimless",casemat:"brass",primer:"boxer",fp:"round",ejector:"extractor",breech:"smooth",vel:"290 m/s",energy:"240 J",notes:".380 ACP (9mm short) — the calibre alone narrows the field significantly. Blowback operated, DA/SA. Compact design. Slide-mounted decocking safety leaves characteristic marks."},
+  {id:14,name:"Remington 870",maker:"Remington Arms · USA · 1950",type:"shotgun",cal:"12ga",nose:["buckshot","slug"],weight:"",lg:"none",twist:"right",gwidth:"",case:"rimmed",casemat:"brass",primer:"boxer",fp:"round",ejector:"rim",breech:"smooth",vel:"400 m/s",energy:"3000 J",notes:"Pump-action shotgun. No rifling in standard barrel — buckshot leaves no L&G marks. Rifled slug barrels will impart marks. Plastic hull with brass head. High energy from large powder charge."},
+  {id:15,name:"AK-74",maker:"Izhmash · Russia · 1974",type:"rifle",cal:"5.45",nose:["fmj","ap","tracer"],weight:"55-62",lg:"4",twist:"right",gwidth:"wide",case:"rimless",casemat:"steel",primer:"berdan",fp:"round",ejector:"extractor",breech:"rough",vel:"900 m/s",energy:"1400 J",notes:"5.45×39 mm — smaller calibre than AK-47. Steel case + Berdan primer confirms Russian origin. 4 grooves. Rimless case (unlike AK-47). The muzzle brake design is distinctive externally."},
+  {id:16,name:"Ruger 10/22",maker:"Sturm Ruger · USA · 1964",type:"rifle",cal:".22",nose:["fmj","hp"],weight:"36-40",lg:"6",twist:"right",gwidth:"narrow",case:"rimless",casemat:"brass",primer:"boxer",fp:"round",ejector:"extractor",breech:"smooth",vel:"370 m/s",energy:"160 J",notes:".22 LR — rimfire cartridge: priming compound is in the rim itself, no separate primer cup. Very small calibre and low energy. The absence of a primer pocket on the case is definitive."},
+  {id:17,name:"SIG Sauer P226 / P320",maker:"SIG Sauer · Germany/USA · 1980",type:"pistol",cal:"9mm",nose:["fmj","hp"],weight:"115-124",lg:"6",twist:"right",gwidth:"medium",case:"rimless",casemat:"brass",primer:"boxer",fp:"striker",ejector:"extractor",breech:"smooth",vel:"370 m/s",energy:"550 J",notes:"P226 is hammer-fired DA/SA; P320 is striker-fired. Both use 6 right-hand grooves. P226 is the NATO standard sidearm (many navies). P320 is the US Army M17 service pistol."},
+  {id:18,name:"FN SCAR-H / FN FAL",maker:"FN Herstal · Belgium · 1953",type:"rifle",cal:"7.62x51",nose:["fmj","ap","tracer"],weight:"69-77",lg:"4",twist:"right",gwidth:"medium",case:"rimless",casemat:"brass",primer:"boxer",fp:"striker",ejector:"extractor",breech:"smooth",vel:"820 m/s",energy:"3500 J",notes:"7.62×51 mm NATO (.308 Win). Brass rimless case + Boxer primer = Western-origin 7.62, distinguishing from Russian 7.62×54R. 4 grooves. FAL was the 'right arm of the free world' during Cold War."},
+];
+
+const WEIGHTS={cal:30,lg:22,twist:16,primer:12,case:10,nose:10,weight:10,casemat:8,fp:8,ejector:6,gwidth:6,breech:4};
+const LABELS={cal:"Calibre",lg:"L&G count",twist:"Twist dir.",primer:"Primer",case:"Rim type",nose:"Nose type",weight:"Bullet wt.",casemat:"Case mat.",fp:"Firing pin",ejector:"Ejector",gwidth:"Groove W.",breech:"Breech"};
+
+function onField(){
+  const selects=document.querySelectorAll('#sec-identify select');
+  let filled=0;
+  selects.forEach(s=>{
+    if(s.value){filled++;s.classList.add('filled');}
+    else s.classList.remove('filled');
+  });
+  document.getElementById('field-count').textContent=`${filled} / 12 filled`;
+}
+
+function getVals(){
+  const ids=['cal','nose','weight','lg','twist','gwidth','case','casemat','primer','fp','ejector','breech'];
+  const v={};
+  ids.forEach(id=>v[id]=document.getElementById(id).value);
+  return v;
+}
+
+function scoreFirearm(d,v){
+  let total=0,earned=0;
+  const breakdown={};const hits=[],misses=[];
+  function chk(field,dval){
+    const w=WEIGHTS[field];
+    if(!v[field])return;
+    total+=w;
+    const match=Array.isArray(dval)?dval.includes(v[field]):dval===v[field];
+    if(match){earned+=w;hits.push(field);}else{misses.push(field);}
+    breakdown[field]={w,got:match?w:0};
+  }
+  Object.keys(WEIGHTS).forEach(k=>chk(k,d[k]));
+  const pct=total>0?Math.round((earned/total)*100):0;
+  return{pct,hits,misses,breakdown,total,earned};
+}
+
+function identify(){
+  const v=getVals();
+  const filled=Object.values(v).filter(x=>x).length;
+  if(!filled){
+    document.getElementById('results').innerHTML='<div class="empty-state"><div class="empty-icon">[ ! ]</div><div class="empty-text">Please fill in at least<br>one characteristic.</div></div>';
+    return;
+  }
+  const results=DB.map(d=>({...d,...scoreFirearm(d,v)})).filter(d=>d.pct>0).sort((a,b)=>b.pct-a.pct).slice(0,6);
+  document.getElementById('res-count').textContent=results.length?`${results.length} matches`:'';
+  if(!results.length){
+    document.getElementById('results').innerHTML='<div class="empty-state"><div class="empty-icon">[ 0 ]</div><div class="empty-text">No matches found.<br>Try fewer characteristics.</div></div>';
+    return;
+  }
+  document.getElementById('results').innerHTML=results.map((d,i)=>{
+    const rank=i+1;
+    const pct=d.pct;
+    const confCls=pct>=70?'conf-high':pct>=40?'conf-med':'conf-low';
+    const confTxt=pct>=70?'High confidence':pct>=40?'Moderate':'Low confidence';
+    const bars=Object.entries(d.breakdown).map(([f,{w,got}])=>{
+      const fp2=Math.round((got/w)*100);
+      const col=got===w?'var(--green)':got>0?'var(--amber)':'var(--red)';
+      return`<div class="bar-item"><span class="bar-field">${LABELS[f]}</span><div class="bar-track"><div class="bar-fill" style="width:${fp2}%;background:${col}"></div></div><span class="bar-pts">${got}/${w}</span></div>`;
+    }).join('');
+    const hitTags=d.hits.map(h=>`<span class="hit-tag">${LABELS[h]}</span>`).join('');
+    const missTags=d.misses.map(m=>`<span class="miss-tag">${LABELS[m]}</span>`).join('');
+    return`<div class="match-card rank-${rank}" style="animation-delay:${i*0.06}s">
+      <div class="match-top">
+        <div class="match-rank">${String(rank).padStart(2,'0')}</div>
+        <div class="match-info"><div class="match-name">${d.name}</div><div class="match-maker">${d.maker}</div></div>
+        <div class="match-score-block"><div class="match-pct">${pct}%</div><div class="match-conf ${confCls}">${confTxt}</div></div>
+      </div>
+      <div class="match-bars">${bars}</div>
+      <div class="match-tags">${hitTags}${missTags}</div>
+      <div class="match-note">${d.notes}</div>
+    </div>`;
+  }).join('');
+}
+
+function resetAll(){
+  document.querySelectorAll('#sec-identify select').forEach(s=>{s.value='';s.classList.remove('filled')});
+  document.getElementById('field-count').textContent='0 / 12 filled';
+  document.getElementById('res-count').textContent='';
+  document.getElementById('results').innerHTML='<div class="empty-state"><div class="empty-icon">[ ? ]</div><div class="empty-text">Enter observed characteristics<br>and press Identify Firearm<br>to generate matches.</div></div>';
+}
+
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('sec-'+t).classList.add('active');
+  if(t==='database')renderDB();
+  if(t==='diagrams')showDiag('bullet',document.querySelector('.diag-btn'));
+}
+
+function typeClass(t){return({pistol:'pistol',rifle:'rifle',revolver:'revolver',shotgun:'shotgun',smg:'smg'})[t]||'pistol';}
+
+function renderDB(){
+  const ft=document.getElementById('db-type').value;
+  const fc=document.getElementById('db-cal').value;
+  let data=DB.filter(d=>(!ft||d.type===ft)&&(!fc||d.cal===fc||d.cal.startsWith(fc.replace('x',''))));
+  document.getElementById('db-count').textContent=`${data.length} records`;
+  document.getElementById('db-grid').innerHTML=data.map(d=>`
+    <div class="db-card" onclick="showDetail(${d.id})">
+      <div class="db-card-header">
+        <div class="db-card-name">${d.name}</div>
+        <span class="type-badge badge-${typeClass(d.type)}">${d.type}</span>
+      </div>
+      <div class="db-card-maker">${d.maker}</div>
+      <div class="db-specs">
+        <div class="spec-item"><span class="spec-key">Calibre</span><span class="spec-val">${d.cal}</span></div>
+        <div class="spec-item"><span class="spec-key">L &amp; G</span><span class="spec-val">${d.lg}</span></div>
+        <div class="spec-item"><span class="spec-key">Twist</span><span class="spec-val">${d.twist}</span></div>
+        <div class="spec-item"><span class="spec-key">Primer</span><span class="spec-val">${d.primer}</span></div>
+        <div class="spec-item"><span class="spec-key">Case</span><span class="spec-val">${d.case}</span></div>
+        <div class="spec-item"><span class="spec-key">Material</span><span class="spec-val">${d.casemat}</span></div>
+      </div>
+    </div>`).join('')||'<p style="font-family:var(--mono);font-size:11px;color:var(--muted)">No records match the selected filters.</p>';
+}
+
+function showDetail(id){
+  const d=DB.find(x=>x.id===id);
+  document.getElementById('db-list-view').style.display='none';
+  const v=document.getElementById('db-detail-view');
+  v.style.display='block';
+  v.innerHTML=`
+    <div class="detail-back" onclick="closeDetail()">← Back to database</div>
+    <div class="detail-hero">
+      <div><div class="detail-name">${d.name}</div><div class="detail-maker">${d.maker}</div></div>
+      <span class="type-badge badge-${typeClass(d.type)} detail-type-badge">${d.type}</span>
+    </div>
+    <div class="detail-grid">
+      <div class="metric-card"><div class="metric-key">Calibre</div><div class="metric-val">${d.cal}</div></div>
+      <div class="metric-card"><div class="metric-key">L &amp; G</div><div class="metric-val">${d.lg}</div></div>
+      <div class="metric-card"><div class="metric-key">Twist</div><div class="metric-val">${d.twist}</div></div>
+      <div class="metric-card"><div class="metric-key">Primer</div><div class="metric-val">${d.primer}</div></div>
+      <div class="metric-card"><div class="metric-key">Rim type</div><div class="metric-val">${d.case}</div></div>
+      <div class="metric-card"><div class="metric-key">Case mat.</div><div class="metric-val">${d.casemat}</div></div>
+      <div class="metric-card"><div class="metric-key">Muzzle vel.</div><div class="metric-val">${d.vel||'—'}</div></div>
+      <div class="metric-card"><div class="metric-key">Energy</div><div class="metric-val">${d.energy||'—'}</div></div>
+    </div>
+    <div class="detail-notes"><span>${d.notes}</span></div>`;
+}
+function closeDetail(){
+  document.getElementById('db-list-view').style.display='';
+  document.getElementById('db-detail-view').style.display='none';
+}
+
+function showDiag(type,btn){
+  document.querySelectorAll('.diag-btn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  const c=document.getElementById('diag-canvas');
+  if(type==='bullet')c.innerHTML=bulletSVG();
+  else if(type==='cartridge')c.innerHTML=cartridgeSVG();
+  else if(type==='rifling')c.innerHTML=riflingSVG();
+  else if(type==='headstamp')c.innerHTML=headstampSVG();
+}
+
+function bulletSVG(){return`<svg width="100%" viewBox="0 0 680 360" xmlns="http://www.w3.org/2000/svg" style="max-width:680px">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<path d="M270,65 Q310,40 340,30 Q370,40 410,65 L422,210 L258,210 Z" fill="#2a2d35" stroke="#c8ff00" stroke-width="1" opacity="0.9"/>
+<path d="M275,68 Q310,46 340,37 Q370,46 405,68" fill="none" stroke="#c8ff0060" stroke-width="1" stroke-dasharray="4 3"/>
+<ellipse cx="340" cy="148" rx="58" ry="48" fill="#1e2128" opacity="0.8"/>
+<text x="340" y="152" text-anchor="middle" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10" letter-spacing="0.1em">LEAD CORE</text>
+<rect x="255" y="210" width="170" height="72" rx="3" fill="#222530" stroke="#444851" stroke-width="1"/>
+<line x1="258" y1="247" x2="422" y2="247" stroke="#444851" stroke-width="0.5"/>
+<line x1="340" y1="60" x2="490" y2="38" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="496" y="42" fill="#c8ff00" font-family="'Share Tech Mono',monospace" font-size="11">Ogive / nose</text>
+<line x1="400" y1="110" x2="490" y2="95" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="496" y="99" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Jacket (gilding metal)</text>
+<line x1="395" y1="160" x2="490" y2="160" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="496" y="164" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Lead antimony core</text>
+<line x1="422" y1="210" x2="490" y2="210" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="496" y="214" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Cannelure (crimp)</text>
+<line x1="340" y1="246" x2="490" y2="260" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="496" y="264" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Boat tail / base</text>
+<line x1="240" y1="65" x2="240" y2="280" stroke="#444851" stroke-width="0.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="228" y="175" text-anchor="middle" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="9" letter-spacing="0.08em" transform="rotate(-90,228,175)">OVERALL LENGTH</text>
+<text x="340" y="330" text-anchor="middle" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10" letter-spacing="0.15em">// FMJ BULLET — CROSS-SECTION VIEW //</text>
+</svg>`;}
+
+function cartridgeSVG(){return`<svg width="100%" viewBox="0 0 680 400" xmlns="http://www.w3.org/2000/svg" style="max-width:680px">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="270" y="120" width="120" height="190" rx="3" fill="#2a2d35" stroke="#00e5ff50" stroke-width="1"/>
+<path d="M270,120 L288,65 L392,65 L410,120" fill="#222530" stroke="#00e5ff50" stroke-width="1"/>
+<path d="M290,42 Q340,22 340,22 Q340,22 390,42 L392,65 L288,65 Z" fill="#3a3d45" stroke="#c8ff0060" stroke-width="1"/>
+<circle cx="322" cy="195" r="5" fill="#444" opacity="0.7"/>
+<circle cx="340" cy="220" r="5" fill="#444" opacity="0.7"/>
+<circle cx="358" cy="195" r="5" fill="#444" opacity="0.7"/>
+<circle cx="310" cy="232" r="4" fill="#444" opacity="0.6"/>
+<circle cx="360" cy="175" r="4" fill="#444" opacity="0.6"/>
+<circle cx="372" cy="240" r="4" fill="#444" opacity="0.6"/>
+<circle cx="325" cy="155" r="4" fill="#444" opacity="0.6"/>
+<circle cx="300" cy="165" r="3" fill="#444" opacity="0.5"/>
+<ellipse cx="340" cy="308" rx="20" ry="9" fill="#888780" opacity="0.8"/>
+<rect x="258" y="302" width="144" height="20" rx="3" fill="#444851" opacity="0.7" stroke="#555" stroke-width="0.5"/>
+<line x1="392" y1="32" x2="480" y2="32" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="486" y="36" fill="#c8ff00" font-family="'Share Tech Mono',monospace" font-size="11">Projectile (bullet)</text>
+<line x1="392" y1="90" x2="480" y2="90" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="486" y="94" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Case neck</text>
+<line x1="390" y1="165" x2="480" y2="150" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="486" y="154" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Propellant powder</text>
+<line x1="390" y1="225" x2="480" y2="210" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="486" y="214" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Brass case body</text>
+<line x1="355" y1="308" x2="480" y2="290" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="486" y="294" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Primer (Boxer)</text>
+<line x1="258" y1="315" x2="190" y2="315" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="100" y="319" text-anchor="end" fill="#00e5ff" font-family="'Share Tech Mono',monospace" font-size="11">Rim / extractor groove</text>
+<text x="340" y="375" text-anchor="middle" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10" letter-spacing="0.15em">// CENTREFIRE CARTRIDGE ANATOMY //</text>
+</svg>`;}
+
+function riflingSVG(){return`<svg width="100%" viewBox="0 0 680 360" xmlns="http://www.w3.org/2000/svg" style="max-width:680px">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<circle cx="210" cy="180" r="100" fill="#1e2128" stroke="#444851" stroke-width="1"/>
+<circle cx="210" cy="180" r="72" fill="#111318" stroke="#2a2d35" stroke-width="0.5"/>
+<path d="M210,80 L218,106 L202,106 Z" fill="#2a2d35"/>
+<path d="M210,280 L218,254 L202,254 Z" fill="#2a2d35"/>
+<path d="M110,180 L136,170 L136,190 Z" fill="#2a2d35"/>
+<path d="M310,180 L284,170 L284,190 Z" fill="#2a2d35"/>
+<path d="M131,117 L153,130 L139,144 Z" fill="#2a2d35"/>
+<path d="M289,243 L267,230 L281,216 Z" fill="#2a2d35"/>
+<path d="M131,243 L153,230 L139,216 Z" fill="#2a2d35"/>
+<path d="M289,117 L267,130 L281,116 Z" fill="#2a2d35"/>
+<ellipse cx="210" cy="180" rx="58" ry="58" fill="none" stroke="#c8ff0040" stroke-width="1.5" stroke-dasharray="6 4" transform="rotate(20,210,180)"/>
+<circle cx="210" cy="180" r="22" fill="#111318" stroke="#444851" stroke-width="0.5"/>
+<line x1="210" y1="80" x2="210" y2="50" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3"/>
+<text x="210" y="44" text-anchor="middle" fill="#c8ff00" font-family="'Share Tech Mono',monospace" font-size="10">LAND</text>
+<line x1="262" y1="122" x2="320" y2="90" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3"/>
+<text x="326" y="87" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="10">Groove</text>
+<line x1="230" y1="180" x2="312" y2="180" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3"/>
+<text x="318" y="184" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="10">Bore Ø</text>
+<path d="M168,62 Q188,52 210,58 Q230,64 242,80" fill="none" stroke="#c8ff00" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="152" y="50" text-anchor="middle" fill="#c8ff00" font-family="'Share Tech Mono',monospace" font-size="10">RIGHT TWIST</text>
+<rect x="375" y="40" width="270" height="272" rx="3" fill="#1e2128" stroke="#444851" stroke-width="0.5"/>
+<text x="510" y="68" text-anchor="middle" fill="#c8ff00" font-family="'Share Tech Mono',monospace" font-size="10" letter-spacing="0.12em">CLASS CHARACTERISTICS</text>
+<line x1="385" y1="78" x2="635" y2="78" stroke="#2a2d35" stroke-width="0.5"/>
+<text x="391" y="102" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10">Calibre</text><text x="629" y="102" text-anchor="end" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="10">Bore diameter (mm / inch)</text>
+<text x="391" y="128" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10">L &amp; G count</text><text x="629" y="128" text-anchor="end" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="10">4 / 5 / 6 / 7 / 8 grooves</text>
+<text x="391" y="154" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10">Twist direction</text><text x="629" y="154" text-anchor="end" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="10">Right-hand / Left-hand</text>
+<text x="391" y="180" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10">Twist rate</text><text x="629" y="180" text-anchor="end" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="10">1 turn per N inches</text>
+<text x="391" y="206" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10">Land width</text><text x="629" y="206" text-anchor="end" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="10">Species-level ID</text>
+<text x="391" y="232" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10">Groove depth</text><text x="629" y="232" text-anchor="end" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="10">Species-level ID</text>
+<line x1="385" y1="248" x2="635" y2="248" stroke="#2a2d35" stroke-width="0.5"/>
+<text x="510" y="272" text-anchor="middle" fill="#00e5ff" font-family="'Share Tech Mono',monospace" font-size="9" letter-spacing="0.08em">Individual: toolmark striations</text>
+<text x="340" y="340" text-anchor="middle" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10" letter-spacing="0.15em">// BORE CROSS-SECTION · 6 LANDS · RIGHT TWIST //</text>
+</svg>`;}
+
+function headstampSVG(){return`<svg width="100%" viewBox="0 0 680 360" xmlns="http://www.w3.org/2000/svg" style="max-width:680px">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<circle cx="220" cy="178" r="108" fill="#1e2128" stroke="#444851" stroke-width="1.5"/>
+<circle cx="220" cy="178" r="86" fill="none" stroke="#2a2d35" stroke-width="0.5"/>
+<circle cx="220" cy="178" r="100" fill="none" stroke="#888780" stroke-width="4" stroke-opacity="0.3" stroke-dasharray="8 4"/>
+<circle cx="220" cy="178" r="30" fill="#2a2d35" stroke="#444851" stroke-width="1"/>
+<circle cx="220" cy="178" r="11" fill="#3a3d45" stroke="#555" stroke-width="0.5"/>
+<text x="220" y="108" text-anchor="middle" fill="#c8ff00" font-family="'Bebas Neue',sans-serif" font-size="20" letter-spacing="0.1em">FC</text>
+<text x="220" y="256" text-anchor="middle" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11" letter-spacing="0.08em">9MM LUGER</text>
+<text x="157" y="182" text-anchor="middle" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="11" transform="rotate(-90,157,182)">23</text>
+<text x="284" y="182" text-anchor="middle" fill="#00e5ff" font-family="'Share Tech Mono',monospace" font-size="11" transform="rotate(90,284,182)">+P</text>
+<line x1="220" y1="72" x2="400" y2="48" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="406" y="52" fill="#c8ff00" font-family="'Share Tech Mono',monospace" font-size="11">Manufacturer (FC = Federal Cartridge)</text>
+<line x1="254" y1="254" x2="400" y2="254" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="406" y="258" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Calibre designation</text>
+<line x1="220" y1="148" x2="400" y2="148" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="406" y="152" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Primer cup</text>
+<line x1="230" y1="170" x2="400" y2="190" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="406" y="194" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Flash hole / anvil</text>
+<line x1="157" y1="178" x2="100" y2="218" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="94" y="222" text-anchor="end" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Year of manufacture</text>
+<line x1="284" y1="178" x2="400" y2="228" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="406" y="232" fill="#00e5ff" font-family="'Share Tech Mono',monospace" font-size="11">+P overpressure mark</text>
+<line x1="220" y1="278" x2="116" y2="310" stroke="#444851" stroke-width="0.5" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="110" y="314" text-anchor="end" fill="#e8eaf0" font-family="'Share Tech Mono',monospace" font-size="11">Extractor groove</text>
+<text x="340" y="340" text-anchor="middle" fill="#6b7280" font-family="'Share Tech Mono',monospace" font-size="10" letter-spacing="0.15em">// HEADSTAMP MARKINGS — 9MM LUGER (BASE VIEW) //</text>
+</svg>`;}
+
+renderDB();
+showDiag('bullet',null);
+</script>
+</body>
+</html>
